@@ -1,0 +1,346 @@
+<title>Policy Engine</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: dark dashboard, centred 1100px column, pill tabs, glass panels, formulas under every screen */
+:root{--bg:#0a0e22;--bg2:#141a3a;--panel:rgba(255,255,255,.055);--panel2:rgba(255,255,255,.09);--line:rgba(255,255,255,.11);--fg:#e9ebf8;--mute:#9aa3c8;--accent:#8b5cf6;--accent2:#b79cff;--good:#34d399;--warn:#fbbf24;--bad:#f87171;--font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);background-image:radial-gradient(900px 500px at 85% -10%,rgba(139,92,246,.28),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(59,91,219,.22),transparent 60%);background-attachment:fixed;color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.5;padding-block:28px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:2px 0 0}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:999px;width:fit-content;max-width:100%}
+.tabs button{border:0;background:transparent;color:var(--mute);font:600 13px var(--font);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+section.tab{display:none;flex-direction:column;gap:18px}section.tab.on{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;backdrop-filter:blur(14px);min-width:0}
+.card h2{font-size:15px;margin:0 0 4px;font-weight:600}.card p.hint{color:var(--mute);margin:0 0 12px;font-size:13px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.stat .l{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}
+.stat .r{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);text-align:left;font-weight:600;padding:6px 6px;white-space:nowrap}
+td{padding:4px 4px;border-top:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right}
+input,select,textarea{background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:7px 9px;font:500 13px var(--font);width:100%;min-width:0}
+input[type=number]{min-width:72px;text-align:right}
+input[type=checkbox]{width:auto}
+select option{background:#141a3a}
+textarea{min-height:110px;resize:vertical;line-height:1.45}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:9px 18px;font:600 13px var(--font);cursor:pointer}
+.btn.ghost{background:var(--panel2);color:var(--fg)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.field{display:flex;flex-direction:column;gap:4px;min-width:120px;flex:1}
+.field label{font-size:12px;color:var(--mute)}
+.pair{display:flex;gap:6px}
+.msg{font-size:13px;color:var(--mute)}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}.msg.good{color:var(--good)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--panel2)}
+.pill.warn{background:rgba(251,191,36,.18);color:var(--warn)}.pill.good{background:rgba(52,211,153,.16);color:var(--good)}
+.bar{position:relative;height:12px;border-radius:999px;background:var(--panel2);margin:8px 0 4px}
+.bar .band{position:absolute;top:0;bottom:0;background:rgba(139,92,246,.55);border-radius:999px}
+.bar .med{position:absolute;top:-3px;bottom:-3px;width:3px;background:#fff;border-radius:2px}
+.bar .mid{position:absolute;top:-5px;bottom:-5px;left:50%;width:1px;background:var(--mute)}
+.sc{display:grid;grid-template-columns:minmax(130px,200px) 1fr;gap:6px 16px;align-items:center}
+@media(max-width:640px){.sc{grid-template-columns:1fr}}
+details.f{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:4px 18px}
+details.f summary{cursor:pointer;padding:12px 0;font-weight:600;font-size:14px}
+details.f pre{white-space:pre-wrap;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent2);margin:0 0 14px;overflow-x:auto}
+footer{color:var(--mute);font-size:12px;max-width:80ch}
+.x{background:transparent;border:0;color:var(--mute);cursor:pointer;font-size:18px;padding:4px 8px}
+</style>
+<div class="wrap">
+<header><div><h1>Policy Engine</h1><p class="sub">Economic impact, fiscal effect, cost-benefit and ethics scores for a government or business decision.</p></div>
+<nav class="tabs" role="tablist" id="tabs"></nav></header>
+
+<section class="tab" id="t-scenario">
+<div class="card"><h2>Scenario lines</h2><p class="hint">Each line is one dollar change in one industry. Amounts are in $ millions; the low and high boxes give the range used in the 1,000 trials. Year 0 is today.</p>
+<div class="scroll"><table><thead><tr><th>Label</th><th>Industry</th><th>Type</th><th class="n">Low $M</th><th class="n">High $M</th><th class="n">Year</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
+<div class="row" style="margin-top:12px"><button class="btn ghost" id="addLine">Add line</button><span class="msg" id="lineMsg"></span></div></div>
+<div class="card" id="aiPolicy" hidden><h2>Describe a policy, get proposed lines</h2><p class="hint">Claude reads your text and proposes scenario lines. It also states what each proposal assumes. Nothing is added until you tick it and press Add; check every number.</p>
+<textarea id="policyText" placeholder="Example: Employers with 250+ staff must publish pay by gender. Estimated compliance cost per employer is about $1,000 a year across roughly 3,000 employers."></textarea>
+<div class="row" style="margin-top:10px"><button class="btn" id="policyGo">Propose lines</button><button class="btn ghost" id="policyAdd" hidden>Add ticked lines</button><span class="msg" id="policyMsg"></span></div>
+<div class="scroll"><table id="policyOut" hidden><thead><tr><th></th><th>Label</th><th>Industry</th><th>Type</th><th class="n">Low</th><th class="n">High</th><th class="n">Year</th><th>Assumption</th></tr></thead><tbody></tbody></table></div></div>
+<div class="card"><h2>Rates</h2><div class="row">
+<div class="field"><label for="taxLo">Effective tax rate on GDP effect, % (low / high)</label><div class="pair"><input type="number" id="taxLo" step="0.1"><input type="number" id="taxHi" step="0.1"></div></div>
+<div class="field"><label for="discLo">Discount rate, % (low / high)</label><div class="pair"><input type="number" id="discLo" step="0.1"><input type="number" id="discHi" step="0.1"></div></div>
+<div class="field"><label for="trials">Trials</label><input type="number" id="trials" min="100" max="20000" step="100"></div>
+<div class="field"><label for="seed">Random seed</label><input type="number" id="seed" step="1"></div></div></div>
+</section>
+
+<section class="tab" id="t-impact">
+<div class="grid" id="impactCards"></div>
+<div class="card"><h2>Effect by line (midpoint of each range)</h2><div class="scroll"><table><thead><tr><th>Line</th><th>Industry</th><th class="n">Direct GDP</th><th class="n">Indirect GDP</th><th class="n">Induced GDP</th><th class="n">Jobs</th><th class="n">Labour income</th></tr></thead><tbody id="impactRows"></tbody></table></div>
+<div class="row" style="margin-top:12px"><button class="btn ghost" id="exportBtn" hidden>Download results (CSV)</button><span class="msg" id="impactMsg"></span></div></div>
+</section>
+
+<section class="tab" id="t-cba">
+<div class="grid" id="cbaCards"></div>
+<div class="card"><h2>Year by year (midpoint of each range)</h2><div class="scroll"><table><thead><tr><th class="n">Year</th><th class="n">Benefits</th><th class="n">Tax revenue</th><th class="n">Costs</th><th class="n">Net</th><th class="n">Discount factor</th><th class="n">Present value</th></tr></thead><tbody id="cbaRows"></tbody></table></div></div>
+</section>
+
+<section class="tab" id="t-ethics">
+<div class="card"><h2>Scores by philosophical framework</h2><p class="hint">Each bar shows the 5th to 95th percentile band, the median (white mark) and 50 = no change. Scores are not averaged into one number.</p><div id="ethBars" class="sc"></div><p class="msg" id="ethFlag" style="margin-top:12px"></p></div>
+<div class="card"><h2>Who gains or loses</h2><p class="hint">Change in each group's income, in % (low / high). Shares are normalised to 100.</p>
+<div class="scroll"><table><thead><tr><th>Group</th><th class="n">Share %</th><th class="n">Avg income $</th><th class="n">Change low %</th><th class="n">Change high %</th><th></th></tr></thead><tbody id="groups"></tbody></table></div>
+<p class="msg warn" id="grpMsg"></p><div class="row" style="margin-top:12px"><button class="btn ghost" id="addGroup">Add group</button>
+<div class="field" style="max-width:240px"><label for="workers">People in the affected population</label><input type="number" id="workers" step="1000"></div></div></div>
+<div class="card"><h2>Rights breached</h2><p class="hint">Tick each right the policy breaches. Each costs the rights score 25 points.</p><div id="rights" class="row"></div>
+<div class="row" style="margin-top:10px"><input id="newRight" placeholder="Add a right" style="max-width:260px"><button class="btn ghost" id="addRight">Add</button></div></div>
+</section>
+
+<section class="tab" id="t-data">
+<div class="card"><h2>Industry multipliers</h2><p class="hint">Per $1 of demand for GDP and labour income, and per $1M for jobs. Upload a file to replace the placeholder rows with a published table (for Canada, Statistics Canada table 36-10-0113-01). A CSV with the template columns loads directly. Any other text file (csv, txt, md, json) is read by Claude, and you review the rows first.</p>
+<div class="scroll"><table><thead id="indHead"></thead><tbody id="inds"></tbody></table></div>
+<div class="row" style="margin-top:12px"><button class="btn ghost" id="addInd">Add industry</button>
+<label class="btn" for="csvFile" style="display:inline-block">Upload file</label><input type="file" id="csvFile" accept=".csv,.tsv,.txt,.md,.json,text/*" hidden>
+<button class="btn ghost" id="tplBtn" hidden>Download CSV template</button><span class="msg" id="indMsg"></span></div></div>
+<div class="card" id="aiData" hidden><h2>Rows Claude read from your file</h2><p class="hint">Check these against the source before using them. Missing values load as 0.</p><span class="msg" id="pasteMsg"></span>
+<div class="scroll"><table id="pasteOut" hidden><thead id="pasteHead"></thead><tbody></tbody></table></div>
+<div class="row" id="pasteAct" hidden style="margin-top:10px"><button class="btn" id="pasteReplace">Replace table</button><button class="btn ghost" id="pasteAppend">Add to table</button></div></div>
+</section>
+
+</div>
+<script>
+/*ENGINE*/
+const KEYS=['gdp_direct','gdp_indirect','gdp_induced','jobs_direct','jobs_indirect','jobs_induced','income_direct','income_indirect','income_induced'];
+function rng(seed){let a=seed|0;return function(){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function quant(arr,p){const s=Array.from(arr).sort((a,b)=>a-b);const i=(s.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo)}
+function band(arr){return{p5:quant(arr,.05),p50:quant(arr,.5),p95:quant(arr,.95)}}
+function econ(lines,inds,tax,disc){
+  const by={};inds.forEach(i=>{by[i.industry]=i});
+  const L=[],yr={},missing=[];
+  const Y=y=>yr[y]||(yr[y]={gdp:0,ben:0,cost:0});
+  let gdpD=0,gdpI=0,gdpU=0,jobs=0,inc=0;
+  for(const l of lines){
+    const a=+l.amount||0,y=Math.max(0,Math.round(+l.year||0));
+    const sign=l.type==='Cost'?-1:l.type==='Spending'?1:0;
+    const r={label:l.label,industry:l.industry,type:l.type,year:y,gdpD:0,gdpI:0,gdpU:0,jobs:0,inc:0};
+    if(sign){
+      const m=by[l.industry];
+      if(!m){if(!missing.includes(l.industry))missing.push(l.industry||'(none)')}
+      else{
+        r.gdpD=sign*a*m.gdp_direct;r.gdpI=sign*a*m.gdp_indirect;r.gdpU=sign*a*m.gdp_induced;
+        r.jobs=sign*a*(m.jobs_direct+m.jobs_indirect+m.jobs_induced);
+        r.inc=sign*a*(m.income_direct+m.income_indirect+m.income_induced);
+      }
+    }
+    if(l.type==='Benefit')Y(y).ben+=a;else Y(y).cost+=a;
+    Y(y).gdp+=r.gdpD+r.gdpI+r.gdpU;
+    gdpD+=r.gdpD;gdpI+=r.gdpI;gdpU+=r.gdpU;jobs+=r.jobs;inc+=r.inc;
+    L.push(r);
+  }
+  const gdp=gdpD+gdpI+gdpU;
+  let pvB=0,pvC=0,fiscal=0;const years=[];
+  Object.keys(yr).map(Number).sort((a,b)=>a-b).forEach(y=>{
+    const f=tax/100*yr[y].gdp,df=Math.pow(1+disc/100,-y);
+    const B=yr[y].ben+f,C=yr[y].cost;
+    fiscal+=f;pvB+=B*df;pvC+=C*df;
+    years.push({year:y,ben:yr[y].ben,fiscal:f,cost:C,net:B-C,df,pv:(B-C)*df});
+  });
+  return{L,years,gdpD,gdpI,gdpU,gdp,jobs,inc,fiscal,pvB,pvC,npv:pvB-pvC,bcr:pvC>0?pvB/pvC:null,missing};
+}
+function ethics(groups,N,rights,pick){
+  const g=groups.map(x=>({...x,pct:pick(x)}));
+  const sh=g.reduce((s,x)=>s+Math.max(0,x.share),0)||1;
+  let bill=0,net=0,pos=0,worst=Infinity;
+  for(const x of g){const w=Math.max(0,x.share)/sh*N*Math.max(0,x.income);bill+=w;net+=w*x.pct/100;if(x.pct>=0)pos+=Math.max(0,x.share)/sh;worst=Math.min(worst,x.pct)}
+  const upct=bill?net/bill*100:0;
+  const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const breached=rights.filter(r=>r.breached).length;
+  return{netM:net/1e6,upct,util:50+50*cl(upct/1,-1,1),rawls:50+50*cl(worst/2,-1,1),rights:Math.max(0,100-25*breached),cap:pos*100,worst};
+}
+function runAll(st){
+  let pos=0;const r=rng(st.seed),n=st.trials,A={gdp:[],jobs:[],inc:[],fiscal:[],npv:[],bcr:[],util:[],rawls:[],rights:[],cap:[]};
+  const U=(lo,hi)=>lo+(hi-lo)*r();
+  for(let t=0;t<n;t++){
+    const lines=st.lines.map(l=>({...l,amount:U(l.lo,l.hi)}));
+    const e=econ(lines,st.industries,U(st.tax[0],st.tax[1]),U(st.disc[0],st.disc[1]));
+    if(e.npv>0)pos++;A.gdp.push(e.gdp);A.jobs.push(e.jobs);A.inc.push(e.inc);A.fiscal.push(e.fiscal);A.npv.push(e.npv);
+    if(e.bcr!==null)A.bcr.push(e.bcr);
+    const s=ethics(st.groups,st.workers,st.rights,g=>U(g.lo,g.hi));
+    A.util.push(s.util);A.rawls.push(s.rawls);A.rights.push(s.rights);A.cap.push(s.cap);
+  }
+  const out={};for(const k in A)out[k]=A[k].length?band(A[k]):null;
+  const mid=econ(st.lines.map(l=>({...l,amount:(l.lo+l.hi)/2})),st.industries,(st.tax[0]+st.tax[1])/2,(st.disc[0]+st.disc[1])/2);
+  return{bands:out,mid,n,posShare:100*pos/n};
+}
+/*ENDENGINE*/
+const TABS=[['scenario','Scenario'],['impact','Impact'],['cba','Cost-benefit'],['ethics','Ethics'],['data','Data']];
+const TYPES=['Spending','Cost','Benefit'];
+const state={seed:42,trials:1000,tax:[15,25],disc:[3,7],workers:100000,
+ industries:[
+ {industry:'Construction',gdp_direct:.45,gdp_indirect:.22,gdp_induced:.12,jobs_direct:5,jobs_indirect:2,jobs_induced:1.2,income_direct:.34,income_indirect:.15,income_induced:.08},
+ {industry:'Professional services',gdp_direct:.62,gdp_indirect:.15,gdp_induced:.14,jobs_direct:6,jobs_indirect:1.2,jobs_induced:1.3,income_direct:.5,income_indirect:.1,income_induced:.09},
+ {industry:'Retail trade',gdp_direct:.6,gdp_indirect:.12,gdp_induced:.11,jobs_direct:9,jobs_indirect:1,jobs_induced:1,income_direct:.4,income_indirect:.07,income_induced:.07},
+ {industry:'Manufacturing',gdp_direct:.3,gdp_indirect:.3,gdp_induced:.1,jobs_direct:3,jobs_indirect:2.6,jobs_induced:.9,income_direct:.22,income_indirect:.2,income_induced:.07},
+ {industry:'Public administration',gdp_direct:.7,gdp_indirect:.1,gdp_induced:.15,jobs_direct:7,jobs_indirect:.8,jobs_induced:1.4,income_direct:.62,income_indirect:.07,income_induced:.1}],
+ lines:[
+ {label:'Compliance services bought',industry:'Professional services',type:'Spending',lo:12,hi:25,year:0},
+ {label:'Employer profit reduction',industry:'Manufacturing',type:'Cost',lo:8,hi:18,year:1},
+ {label:'Productivity gain',industry:'Manufacturing',type:'Benefit',lo:5,hi:15,year:2}],
+ groups:[
+ {name:'Shareholders',share:15,income:150000,lo:-1,hi:.2},{name:'Executives',share:2,income:300000,lo:-2,hi:-.2},
+ {name:'Lower-paid employees',share:45,income:52000,lo:.3,hi:1.8},{name:'Consumers',share:30,income:70000,lo:-.3,hi:.1},
+ {name:'Small competitors',share:8,income:90000,lo:-.8,hi:.4}],
+ rights:[{name:'Privacy',breached:false},{name:'Equal treatment',breached:false},{name:'Due process',breached:false}]};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d=0)=>{const x=parseFloat(v);return isFinite(x)?x:d};
+const f=(n,d=2)=>n==null||!isFinite(n)?'n/a':n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+let sample=null,downloads=null,last=null;
+
+/* tabs */
+function showTab(id){TABS.forEach(([k])=>{$('#t-'+k).classList.toggle('on',k===id)});document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===id));try{history.replaceState(null,'','#'+id)}catch(e){}}
+$('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="false">${l}</button>`).join('');
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)});
+
+/* scenario */
+function indOpts(sel){return state.industries.map(i=>`<option ${i.industry===sel?'selected':''}>${esc(i.industry)}</option>`).join('')+(state.industries.some(i=>i.industry===sel)?'':`<option selected>${esc(sel||'')}</option>`)}
+function renderLines(){
+  $('#lines').innerHTML=state.lines.map((l,i)=>`<tr><td><input id="ln${i}l" data-i="${i}" data-k="label" value="${esc(l.label)}"></td>
+  <td><select id="ln${i}s" data-i="${i}" data-k="industry">${indOpts(l.industry)}</select></td>
+  <td><select id="ln${i}t" data-i="${i}" data-k="type">${TYPES.map(t=>`<option ${t===l.type?'selected':''}>${t}</option>`).join('')}</select></td>
+  <td><input type="number" id="ln${i}a" data-i="${i}" data-k="lo" value="${l.lo}" step="any"></td><td><input type="number" id="ln${i}b" data-i="${i}" data-k="hi" value="${l.hi}" step="any"></td>
+  <td><input type="number" id="ln${i}y" data-i="${i}" data-k="year" value="${l.year}" min="0" step="1" style="min-width:56px"></td>
+  <td><button class="x" data-del="${i}" aria-label="Delete line">×</button></td></tr>`).join('');
+}
+$('#lines').addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i==null)return;const k=t.dataset.k;state.lines[i][k]=(k==='label'||k==='industry'||k==='type')?t.value:num(t.value);schedule()});
+$('#lines').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){state.lines.splice(+d.dataset.del,1);renderLines();schedule()}});
+$('#addLine').onclick=()=>{state.lines.push({label:'New line',industry:state.industries[0]?.industry||'',type:'Spending',lo:0,hi:0,year:0});renderLines();schedule()};
+[['taxLo','tax',0],['taxHi','tax',1],['discLo','disc',0],['discHi','disc',1]].forEach(([id,k,j])=>{$('#'+id).value=state[k][j];$('#'+id).oninput=e=>{state[k][j]=num(e.target.value);schedule()}});
+$('#trials').value=state.trials;$('#trials').oninput=e=>{state.trials=Math.min(20000,Math.max(100,Math.round(num(e.target.value,1000))));schedule()};
+$('#seed').value=state.seed;$('#seed').oninput=e=>{state.seed=Math.round(num(e.target.value,42));schedule()};
+
+/* industries */
+const IH=['industry',...KEYS];
+$('#indHead').innerHTML='<tr>'+IH.map(h=>`<th class="${h==='industry'?'':'n'}">${h.replace('_',' ')}</th>`).join('')+'<th></th></tr>';
+function renderInds(){
+  $('#inds').innerHTML=state.industries.map((r,i)=>'<tr>'+IH.map(h=>h==='industry'?`<td><input id="in${i}n" data-i="${i}" data-k="industry" value="${esc(r.industry)}" style="min-width:160px"></td>`:`<td><input type="number" id="in${i}${h}" data-i="${i}" data-k="${h}" value="${r[h]}" step="any"></td>`).join('')+`<td><button class="x" data-del="${i}" aria-label="Delete industry">×</button></td></tr>`).join('');
+}
+$('#inds').addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i==null)return;const k=t.dataset.k;const old=state.industries[i].industry;state.industries[i][k]=k==='industry'?t.value:num(t.value);if(k==='industry'){state.lines.forEach(l=>{if(l.industry===old)l.industry=t.value});renderLines()}schedule()});
+$('#inds').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){state.industries.splice(+d.dataset.del,1);renderInds();renderLines();schedule()}});
+$('#addInd').onclick=()=>{const r={industry:'New industry'};KEYS.forEach(k=>r[k]=0);state.industries.push(r);renderInds();renderLines()};
+function parseCSV(t){const rows=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'&&t[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);c='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else c+=ch}row.push(c);if(row.some(x=>x.trim()))rows.push(row);return rows}
+function rowsFromCSV(text){
+  const R=parseCSV(text);if(R.length<2)return{rows:[],warn:['No data rows found.']};
+  const H=R[0].map(h=>h.trim().toLowerCase().replace(/\s+/g,'_'));const ix=h=>H.indexOf(h);
+  if(ix('industry')<0)return{rows:[],warn:['No "industry" column. Expected: '+IH.join(', ')]};
+  const warn=[];const miss=KEYS.filter(k=>ix(k)<0);if(miss.length)warn.push('Missing columns read as 0: '+miss.join(', '));
+  const rows=R.slice(1).map(r=>{const o={industry:(r[ix('industry')]||'').trim()};KEYS.forEach(k=>o[k]=ix(k)<0?0:num(r[ix(k)]));return o}).filter(o=>o.industry);
+  return{rows,warn};
+}
+
+/* ethics inputs */
+function renderGroups(){
+  $('#groups').innerHTML=state.groups.map((g,i)=>`<tr><td><input id="g${i}n" data-i="${i}" data-k="name" value="${esc(g.name)}" style="min-width:150px"></td>`+['share','income','lo','hi'].map(k=>`<td><input type="number" id="g${i}${k}" data-i="${i}" data-k="${k}" value="${g[k]}" step="any"></td>`).join('')+`<td><button class="x" data-del="${i}" aria-label="Delete group">×</button></td></tr>`).join('');
+}
+$('#groups').addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i==null)return;const k=t.dataset.k;state.groups[i][k]=k==='name'?t.value:num(t.value);schedule()});
+$('#groups').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){state.groups.splice(+d.dataset.del,1);renderGroups();schedule()}});
+$('#addGroup').onclick=()=>{state.groups.push({name:'New group',share:5,income:60000,lo:0,hi:0});renderGroups();schedule()};
+$('#workers').value=state.workers;$('#workers').oninput=e=>{state.workers=Math.max(1,num(e.target.value,1));schedule()};
+function renderRights(){$('#rights').innerHTML=state.rights.map((r,i)=>`<label class="pill" style="cursor:pointer"><input type="checkbox" id="r${i}" data-i="${i}" ${r.breached?'checked':''}> ${esc(r.name)}</label>`).join('')}
+$('#rights').addEventListener('change',e=>{const i=e.target.dataset.i;if(i!=null){state.rights[i].breached=e.target.checked;schedule()}});
+$('#addRight').onclick=()=>{const v=$('#newRight').value.trim();if(v){state.rights.push({name:v,breached:false});$('#newRight').value='';renderRights();schedule()}};
+
+/* results */
+let timer;function schedule(){clearTimeout(timer);timer=setTimeout(update,180)}
+const stat=(l,b,d,u)=>`<div class="card stat"><div class="l">${l}</div><div class="v">${b?f(b.p50,d)+(u||''):'n/a'}</div><div class="r">${b?`5th ${f(b.p5,d)} · 95th ${f(b.p95,d)}`:'needs a cost line with a non-zero amount'}</div></div>`;
+function update(){
+  const st={seed:state.seed,trials:state.trials,industries:state.industries,tax:state.tax,disc:state.disc,workers:state.workers,groups:state.groups,rights:state.rights,
+    lines:state.lines.map(l=>({...l,lo:Math.min(l.lo,l.hi),hi:Math.max(l.lo,l.hi)}))};
+  const R=last=runAll(st),B=R.bands,M=R.mid;
+  const miss=M.missing;$('#lineMsg').className='msg warn';$('#lineMsg').textContent=miss.length?'No multipliers for: '+miss.join(', ')+'. Those lines add no economic effect.':'';
+  $('#impactCards').innerHTML=stat('GDP effect, $M',B.gdp,2)+stat('Jobs',B.jobs,0)+stat('Labour income, $M',B.inc,2)+stat('Tax revenue, $M',B.fiscal,2);
+  $('#impactRows').innerHTML=M.L.map(r=>`<tr><td>${esc(r.label)}</td><td>${esc(r.industry)}</td><td class="n">${f(r.gdpD)}</td><td class="n">${f(r.gdpI)}</td><td class="n">${f(r.gdpU)}</td><td class="n">${f(r.jobs,0)}</td><td class="n">${f(r.inc)}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td></td><td class="n"><b>${f(M.gdpD)}</b></td><td class="n"><b>${f(M.gdpI)}</b></td><td class="n"><b>${f(M.gdpU)}</b></td><td class="n"><b>${f(M.jobs,0)}</b></td><td class="n"><b>${f(M.inc)}</b></td></tr>`;
+  $('#cbaCards').innerHTML=stat('Net present value, $M',B.npv,2)+stat('Benefit-cost ratio',B.bcr,2)+`<div class="card stat"><div class="l">Trials with NPV above 0</div><div class="v">${f(R.posShare,0)}%</div><div class="r">${state.trials} trials, seed ${state.seed}</div></div>`;
+  $('#cbaRows').innerHTML=M.years.map(y=>`<tr><td class="n">${y.year}</td><td class="n">${f(y.ben)}</td><td class="n">${f(y.fiscal)}</td><td class="n">${f(y.cost)}</td><td class="n">${f(y.net)}</td><td class="n">${f(y.df,3)}</td><td class="n">${f(y.pv)}</td></tr>`).join('')||'<tr><td colspan="7" class="msg">Add a scenario line.</td></tr>';
+  const sh=state.groups.reduce((s,g)=>s+Math.max(0,g.share),0),bad=state.groups.filter(g=>g.lo>g.hi||g.share<0||g.income<0).length;
+  $('#grpMsg').textContent=(Math.abs(sh-100)>0.5?`Shares add to ${f(sh,1)}, not 100. They are rescaled to 100 for the calculation. `:'')+(bad?'Some rows have low above high, or a negative share or income. Ranges are re-ordered and negatives count as 0.':'');
+  const E=[['Utilitarian','Total net dollars across groups',B.util],['Rawlsian','The worst-off group',B.rawls],['Rights-based','Rights breached',B.rights],['Capabilities','Share of people not made worse off',B.cap]];
+  $('#ethBars').innerHTML=E.map(([n,d,b])=>`<div><b>${n}</b><div class="msg">${d}</div></div><div><div class="bar"><div class="mid"></div><div class="band" style="left:${b.p5}%;width:${Math.max(1,b.p95-b.p5)}%"></div><div class="med" style="left:calc(${b.p50}% - 1px)"></div></div><div class="msg">median ${f(b.p50,0)} · band ${f(b.p5,0)} to ${f(b.p95,0)}</div></div>`).join('');
+  const meds=E.map(e=>e[2].p50),spread=Math.max(...meds)-Math.min(...meds);
+  const hi=E.reduce((a,b)=>b[2].p50>a[2].p50?b:a),lo=E.reduce((a,b)=>b[2].p50<a[2].p50?b:a);
+  $('#ethFlag').className='msg '+(spread>30?'warn':'');$('#ethFlag').textContent=spread>30?`Frameworks disagree: ${hi[0]} scores ${f(hi[2].p50,0)} and ${lo[0]} scores ${f(lo[2].p50,0)}.`:'The four frameworks sit within 30 points of each other.';
+}
+
+/* downloads */
+function csvOut(){
+  const B=last.bands,rows=[['measure','p5','median','p95']];
+  [['gdp_effect_M',B.gdp],['jobs',B.jobs],['labour_income_M',B.inc],['tax_revenue_M',B.fiscal],['npv_M',B.npv],['benefit_cost_ratio',B.bcr],['utilitarian_score',B.util],['rawlsian_score',B.rawls],['rights_score',B.rights],['capabilities_score',B.cap]].forEach(([n,b])=>rows.push([n,b?b.p5:'',b?b.p50:'',b?b.p95:'']));
+  return rows.map(r=>r.join(',')).join('\n');
+}
+
+/* AI */
+const ERR={not_granted:'Claude access was declined for this page.',rate_limited:'Too many requests. Wait a moment and try again.',invalid_json:'Claude did not return a readable table. Try again or shorten the text.',session_expired:'Sign in to Claude again.',refused:'Claude declined this text.',upstream_error:'The request failed. Try again.',cancelled:''};
+async function initAI(){
+  try{if(window.claude&&window.claude.use){sample=await window.claude.use('sample');downloads=await window.claude.use('downloads')}}catch(e){sample=null}
+  if(sample){$('#aiPolicy').hidden=false}
+  if(downloads){$('#exportBtn').hidden=false;$('#tplBtn').hidden=false}
+}
+let proposals=[];
+$('#policyGo').onclick=async()=>{
+  const txt=$('#policyText').value.trim().slice(0,20000);if(!txt)return;
+  const m=$('#policyMsg');m.className='msg';m.textContent='Thinking...';$('#policyGo').disabled=true;
+  const names=state.industries.map(i=>i.industry);
+  try{
+    const out=await sample.json(`You help build an economic impact scenario from a policy description.
+Industries available (use these exact names): ${JSON.stringify(names)}.
+Reply with only a JSON array of 1 to 6 objects: {"label":string,"industry":one exact name from the list,"type":"Spending"|"Cost"|"Benefit","lo":number,"hi":number,"year":integer 0-10,"assumption":string}.
+Amounts are in $ millions. Spending = money spent that creates demand; Cost = money taken out of an industry's demand; Benefit = a money benefit that creates no demand. lo and hi are a plausible low and high. If the text gives no figure, estimate from the text, make the range wide, and say so in "assumption". Do not claim any figure is sourced unless the text gives the source.
+
+Policy text:
+${txt}`,{modelTier:'default'});
+    proposals=(Array.isArray(out)?out:[]).filter(o=>o&&typeof o==='object').map(o=>({label:String(o.label||'Line'),industry:String(o.industry||''),type:TYPES.includes(o.type)?o.type:'Spending',lo:num(o.lo),hi:num(o.hi),year:Math.max(0,Math.round(num(o.year))),assumption:String(o.assumption||'')}));
+    $('#policyOut tbody').innerHTML=proposals.map((p,i)=>`<tr><td><input type="checkbox" id="pp${i}" data-i="${i}" checked></td><td>${esc(p.label)}</td><td>${esc(p.industry)}${names.includes(p.industry)?'':' <span class="pill warn">not in table</span>'}</td><td>${p.type}</td><td class="n">${f(p.lo)}</td><td class="n">${f(p.hi)}</td><td class="n">${p.year}</td><td style="min-width:240px">${esc(p.assumption)}</td></tr>`).join('');
+    $('#policyOut').hidden=!proposals.length;$('#policyAdd').hidden=!proposals.length;
+    m.textContent=proposals.length?'Review the lines, untick any you do not want, then add.':'Claude returned no lines.';
+  }catch(e){m.className='msg bad';m.textContent=ERR[e.code]??'Something went wrong.';if(e.code==='not_granted'||e.code==='sampling_disabled'){$('#aiPolicy').hidden=true}}
+  $('#policyGo').disabled=false;
+};
+$('#policyAdd').onclick=()=>{
+  const ticked=[...document.querySelectorAll('#policyOut input:checked')].map(c=>proposals[+c.dataset.i]);
+  ticked.forEach(p=>state.lines.push({label:p.label,industry:p.industry,type:p.type,lo:p.lo,hi:p.hi,year:p.year}));
+  renderLines();schedule();$('#policyMsg').textContent=`Added ${ticked.length} line(s) to the scenario.`;$('#policyOut').hidden=true;$('#policyAdd').hidden=true;
+};
+let pasted=[];
+async function interpret(raw){
+  const txt=raw.trim().slice(0,60000);
+  const m=$('#pasteMsg');$('#aiData').hidden=false;m.className='msg';m.textContent='Thinking...';
+  try{
+    const out=await sample.json(`Extract an input-output multiplier table from the text below.
+Reply with only a JSON array of objects with these keys: ${JSON.stringify(IH)}.
+"industry" is a string. GDP and income values are dollars per $1 of final demand. Jobs values are jobs per $1 million of final demand. Use null for any value the text does not give. Never estimate or fill in a value the text does not contain. Convert units only when the text states the unit.
+
+Text:
+${txt}`,{modelTier:'default'});
+    pasted=(Array.isArray(out)?out:[]).filter(o=>o&&o.industry).map(o=>{const r={industry:String(o.industry)};KEYS.forEach(k=>r[k]=(o[k]===null||o[k]===undefined)?null:num(o[k]));return r});
+    $('#pasteHead').innerHTML='<tr>'+IH.map(h=>`<th>${h.replace('_',' ')}</th>`).join('')+'</tr>';
+    $('#pasteOut tbody').innerHTML=pasted.map(r=>'<tr>'+IH.map(h=>`<td>${h==='industry'?esc(r[h]):(r[h]===null?'<span class="pill warn">missing</span>':f(r[h],3))}</td>`).join('')+'</tr>').join('');
+    $('#pasteOut').hidden=!pasted.length;$('#pasteAct').hidden=!pasted.length;
+    m.textContent=pasted.length?`Claude read ${pasted.length} rows.`:'No rows found in that file.';
+  }catch(e){m.className='msg bad';m.textContent=ERR[e.code]??'Something went wrong.'}
+}
+$('#csvFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const im=$('#indMsg');im.className='msg';im.textContent='';
+  let text;try{text=await file.text()}catch(x){im.className='msg bad';im.textContent='Could not read that file.';return}
+  const {rows,warn}=/\.(csv|tsv)$/i.test(file.name)?rowsFromCSV(text):{rows:[],warn:[]};
+  if(rows.length){state.industries=rows;renderInds();renderLines();schedule();im.className='msg good';im.textContent=`Loaded ${rows.length} industries. `+warn.join(' ');return}
+  if(sample){im.textContent='This file does not match the template, so Claude is reading it. See the review box below.';interpret(text)}
+  else{im.className='msg bad';im.textContent=(warn.join(' ')||'This file does not match the template.')+' Claude reading is not available here. Use the template columns.'}
+};
+const pastedRows=()=>pasted.map(r=>{const o={industry:r.industry};KEYS.forEach(k=>o[k]=r[k]??0);return o});
+$('#pasteReplace').onclick=()=>{state.industries=pastedRows();renderInds();renderLines();schedule();$('#pasteMsg').textContent='Table replaced.';$('#pasteOut').hidden=true;$('#pasteAct').hidden=true};
+$('#pasteAppend').onclick=()=>{state.industries.push(...pastedRows());renderInds();renderLines();schedule();$('#pasteMsg').textContent='Rows added.';$('#pasteOut').hidden=true;$('#pasteAct').hidden=true};
+$('#exportBtn').onclick=async()=>{try{await downloads.save({filename:'policy-engine-results.csv',data:csvOut()});$('#impactMsg').textContent=''}catch(e){$('#impactMsg').textContent=e.code==='declined'?'':'Could not save the file.'}};
+$('#tplBtn').onclick=async()=>{try{await downloads.save({filename:'multipliers-template.csv',data:IH.join(',')+'\nExample industry,0.5,0.2,0.1,5,2,1,0.35,0.15,0.08\n'})}catch(e){$('#indMsg').textContent=e.code==='declined'?'':'Could not save the file.'}};
+
+renderLines();renderInds();renderGroups();renderRights();update();
+showTab(TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'scenario');
+initAI();
+</script>
